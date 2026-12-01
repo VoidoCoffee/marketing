@@ -33,6 +33,9 @@ td.p{font-weight:700;width:80px}
 form{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 form input[name=n]{flex:1;min-width:180px}
 form input[name=p]{width:110px}
+h2{font-size:15px;margin:22px 0 8px}
+form input[name=t]{flex:1;min-width:200px}form input[name=q]{width:80px}form input[name=d]{width:150px}
+.l td:nth-child(2),.l th:nth-child(2){text-align:left}
 .hint{color:var(--mu);font-size:12px;margin-top:10px}
 .empty{padding:24px;color:var(--mu);text-align:center}
 </style>
@@ -52,6 +55,8 @@ form input[name=p]{width:110px}
   <input type="file" id="fi" accept=".json" hidden>
 </div>
 <div class="bar tabs" id="mb"></div>
+<section id="ov"></section>
+<section id="mem">
 <div class="wrap"><table>
   <thead><tr><th>KPI</th><th>Kế hoạch gốc (tuần)</th><th>Kế hoạch</th><th>Hoàn thành</th><th>%</th><th></th></tr></thead>
   <tbody id="tb"></tbody>
@@ -64,6 +69,20 @@ form input[name=p]{width:110px}
   <button class="on">Thêm đầu mục</button>
 </form>
 <p class="hint">Chọn Ngày để nhập số hoàn thành. Tuần và Tháng tự tổng hợp. Đầu mục cộng dồn có kế hoạch tính theo số ngày làm việc (thứ Hai đến thứ Bảy). Tỷ lệ nhập số phần trăm, ví dụ 90.</p>
+<h2 id="th">Hạng mục đã hoàn thành</h2>
+<form id="tf">
+  <input name="t" placeholder="Hạng mục đã hoàn thành" required>
+  <input name="d" type="date" aria-label="Ngày hoàn thành">
+  <select name="k" aria-label="Gắn vào đầu mục KPI"></select>
+  <input name="q" type="number" step="any" min="0" value="1" aria-label="Số lượng">
+  <button class="on">Ghi nhận</button>
+</form>
+<div class="wrap" style="margin-top:12px"><table>
+  <thead><tr><th>Hạng mục</th><th>Ngày</th><th>Đầu mục KPI</th><th>Số lượng</th><th></th></tr></thead>
+  <tbody id="tl"></tbody>
+</table></div>
+<p class="hint">Gắn hạng mục vào một đầu mục cộng dồn để số lượng tự cộng vào cột Hoàn thành. Chọn Không gắn KPI để chỉ lưu vào danh sách.</p>
+</section>
 </main>
 <script>
 const SEED={t:0,m:[
@@ -79,7 +98,7 @@ const SEED={t:0,m:[
  {id:'c3',n:'Số lead',p:'',a:'s',d:'h'},{id:'c4',n:'Số lead đạt chuẩn',p:'',a:'s',d:'h'},
  {id:'c5',n:'CPMess (VND)',p:'',a:'v',d:'l'},{id:'c6',n:'CPL (VND)',p:'',a:'v',d:'l'}]}
 ],l:{}};
-let S=JSON.parse(localStorage.kpi||'null')||SEED,view='d',cur=S.m[0].id,url=localStorage.kpiurl||'';
+let S=JSON.parse(localStorage.kpi||'null')||SEED,view='d',cur='ov',url=localStorage.kpiurl||'';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -93,32 +112,56 @@ function period(){const d=parse($('#dt').value);let a,b;
  else{a=new Date(d.getFullYear(),d.getMonth(),1);b=new Date(d.getFullYear(),d.getMonth()+1,0)}
  return[iso(a),iso(b)]}
 function wd(a,b){let n=0;for(const d=parse(a);d<=parse(b);d.setDate(d.getDate()+1))if(d.getDay())n++;return n}
-function actual(m,k,a,b){const p=m.id+'|'+k.id+'|',v=[];
+const T=()=>S.tk||(S.tk=[]);
+function actual(m,k,a,b,x){const p=m.id+'|'+k.id+'|',v=[];
  for(const key in S.l)if(key.startsWith(p)){const d=key.slice(p.length);if(d>=a&&d<=b)v.push(+S.l[key])}
- if(!v.length)return null;const s=v.reduce((x,y)=>x+y,0);return k.a==='v'?s/v.length:s}
+ let q=0,h=0;if(k.a==='s'&&!x)T().forEach(t=>{if(t.m===m.id&&t.k===k.id&&t.d>=a&&t.d<=b){q+=t.q;h=1}});
+ if(!v.length&&!h)return null;const s=v.reduce((u,w)=>u+w,0)+q;return k.a==='v'?s/v.length:s}
 function save(){S.t=Date.now();localStorage.kpi=JSON.stringify(S);push()}
 function push(){if(url)fetch(url,{method:'POST',body:JSON.stringify(S)}).then(()=>status('Đã đồng bộ '+new Date().toLocaleTimeString('vi-VN'))).catch(()=>status('Lỗi đồng bộ'))}
-function pull(){if(!url)return;fetch(url).then(r=>r.json()).then(d=>{if(d&&d.m&&(d.t||0)>(S.t||0)){S=d;localStorage.kpi=JSON.stringify(S);if(!S.m.find(x=>x.id===cur))cur=S.m[0].id;render()}status('Đã đồng bộ '+new Date().toLocaleTimeString('vi-VN'))}).catch(()=>status('Lỗi đồng bộ'))}
+function pull(){if(!url)return;fetch(url).then(r=>r.json()).then(d=>{if(d&&d.m&&(d.t||0)>(S.t||0)){S=d;localStorage.kpi=JSON.stringify(S);if(cur!=='ov'&&!S.m.find(x=>x.id===cur))cur='ov';render()}status('Đã đồng bộ '+new Date().toLocaleTimeString('vi-VN'))}).catch(()=>status('Lỗi đồng bộ'))}
 function status(t){$('#st').textContent=t}
+const cl=c=>c==null?'':c>=1?'ok':c>=.8?'wa':'no',pt=c=>c==null?'':Math.round(c*100)+'%';
+function calc(m,k,a,b,days){const has=k.p!==''&&k.p!=null,pl=has?(k.a==='s'?k.p*days/6:+k.p):null,ac=actual(m,k,a,b);let pc=null;if(pl>0&&ac!=null)pc=k.d==='l'?(ac===0?1:pl/ac):ac/pl;return{pl,ac,pc}}
+function overview(a,b,days){const tot=[];let nt=0,r1='',r2='';
+ S.m.forEach(m=>{const c=m.k.map(k=>({k,...calc(m,k,a,b,days)})),ps=c.filter(x=>x.pc!=null).map(x=>Math.min(x.pc,1)),
+  avg=ps.length?ps.reduce((u,w)=>u+w,0)/ps.length:null,n=T().filter(t=>t.m===m.id&&t.d>=a&&t.d<=b).length;
+  if(avg!=null)tot.push(avg);nt+=n;
+  r1+=`<tr><td>${esc(m.n)}<br><small>${esc(m.r)}</small></td><td>${c.length}</td><td>${ps.length}</td><td>${n}</td><td class="p ${cl(avg)}">${pt(avg)}</td></tr>`;
+  c.forEach((x,i)=>{r2+=`<tr><td>${i?'':esc(m.n)}</td><td>${esc(x.k.n)}</td><td>${fmt(x.pl)}</td><td>${fmt(x.ac)}</td><td class="p ${cl(x.pc)}">${pt(x.pc)}</td></tr>`})});
+ const t=tot.length?tot.reduce((u,w)=>u+w,0)/tot.length:null;
+ return`<div class="wrap"><table><thead><tr><th>Thành viên</th><th>Số đầu mục</th><th>Đầu mục có số liệu</th><th>Hạng mục hoàn thành</th><th>% trung bình</th></tr></thead><tbody>${r1}
+ <tr><td><b>Cả team</b></td><td></td><td></td><td>${nt}</td><td class="p ${cl(t)}">${pt(t)}</td></tr></tbody></table></div>
+ <h2>Chi tiết đầu mục KPI</h2><div class="wrap"><table class="l"><thead><tr><th>Thành viên</th><th>KPI</th><th>Kế hoạch</th><th>Hoàn thành</th><th>%</th></tr></thead><tbody>${r2}</tbody></table></div>
+ <p class="hint">% trung bình tính trên các đầu mục đã có kế hoạch và số liệu, mỗi đầu mục tối đa 100% để không bù cho đầu mục khác.</p>`}
 function render(){
  const[a,b]=period(),days=wd(a,b),m=S.m.find(x=>x.id===cur);
  $('#per').textContent=(a===b?dm(a):dm(a)+' đến '+dm(b))+', '+days+' ngày làm việc';
  $('#vw').innerHTML=[['d','Ngày'],['w','Tuần'],['m','Tháng']].map(([v,t])=>`<button data-v="${v}" class="${v===view?'on':''}">${t}</button>`).join('');
- $('#mb').innerHTML=S.m.map(x=>`<button data-m="${x.id}" class="${x.id===cur?'on':''}">${esc(x.n)}</button>`).join('')+'<button id="am">Thêm thành viên</button>'+(S.m.length>1?'<button id="dm">Xóa thành viên này</button>':'');
+ $('#mb').innerHTML=`<button data-m="ov" class="${cur==='ov'?'on':''}">Tổng quan</button>`+S.m.map(x=>`<button data-m="${x.id}" class="${x.id===cur?'on':''}">${esc(x.n)}</button>`).join('')+'<button id="am">Thêm thành viên</button>'+(cur!=='ov'&&S.m.length>1?'<button id="dm">Xóa thành viên này</button>':'');
+ $('#ov').hidden=cur!=='ov';$('#mem').hidden=cur==='ov';
+ if(cur==='ov'){$('#ov').innerHTML=overview(a,b,days);return}
  $('#tb').innerHTML=m.k.length?m.k.map(k=>{
   const has=k.p!==''&&k.p!=null,pl=has?(k.a==='s'?k.p*days/6:+k.p):null,ac=actual(m,k,a,b);
   let pc=null;if(pl>0&&ac!=null)pc=k.d==='l'?(ac===0?1:pl/ac):ac/pl;
   const cls=pc==null?'':pc>=1?'ok':pc>=.8?'wa':'no';
   const cell=view==='d'?`<input type="number" step="any" data-k="${k.id}" data-t="a" value="${ac==null?'':ac}" aria-label="Hoàn thành">`:fmt(ac);
+  const man=actual(m,k,a,b,1),extra=view==='d'&&ac!==man&&ac!=null?` <small>(tổng ${fmt(ac)})</small>`:'';
   return`<tr><td>${esc(k.n)}${k.d==='l'?' <small>(thấp hơn là tốt)</small>':''}</td>
   <td><input type="number" step="any" data-k="${k.id}" data-t="p" value="${has?k.p:''}" aria-label="Kế hoạch gốc"></td>
-  <td>${fmt(pl)}</td><td>${cell}</td><td class="p ${cls}">${pc==null?'':Math.round(pc*100)+'%'}</td>
+  <td>${fmt(pl)}</td><td>${cell}${extra}</td><td class="p ${cls}">${pc==null?'':Math.round(pc*100)+'%'}</td>
   <td><button class="x" data-del="${k.id}" aria-label="Xóa đầu mục">Xóa</button></td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Chưa có đầu mục. Thêm đầu mục ở bên dưới.</td></tr>';
+ const f=$('#tf');f.d.value=$('#dt').value;
+ f.k.innerHTML='<option value="">Không gắn KPI</option>'+m.k.filter(k=>k.a==='s').map(k=>`<option value="${k.id}">${esc(k.n)}</option>`).join('');
+ const ts=T().filter(t=>t.m===m.id&&t.d>=a&&t.d<=b).sort((u,w)=>w.d.localeCompare(u.d));
+ $('#th').textContent='Hạng mục đã hoàn thành ('+ts.length+')';
+ $('#tl').innerHTML=ts.length?ts.map(t=>{const k=m.k.find(x=>x.id===t.k);return`<tr><td>${esc(t.t)}</td><td>${dm(t.d)}</td><td>${k?esc(k.n):'Không gắn KPI'}</td><td>${k?fmt(t.q):''}</td><td><button class="x" data-dt="${t.id}" aria-label="Xóa hạng mục">Xóa</button></td></tr>`}).join(''):'<tr><td colspan="5" class="empty">Chưa có hạng mục hoàn thành trong kỳ này.</td></tr>';
 }
 document.addEventListener('click',e=>{const t=e.target,m=S.m.find(x=>x.id===cur);
  if(t.dataset.v){view=t.dataset.v;render()}
  else if(t.dataset.m){cur=t.dataset.m;render()}
  else if(t.dataset.del){if(confirm('Xóa đầu mục này và số liệu của nó?')){m.k=m.k.filter(k=>k.id!==t.dataset.del);for(const key in S.l)if(key.startsWith(m.id+'|'+t.dataset.del+'|'))delete S.l[key];save();render()}}
+ else if(t.dataset.dt){S.tk=T().filter(x=>x.id!==t.dataset.dt);save();render()}
  else if(t.id==='am'){const n=prompt('Tên thành viên');if(n&&n.trim()){const id='m'+Date.now();S.m.push({id,n:n.trim(),r:'',k:[]});cur=id;save();render()}}
  else if(t.id==='dm'){if(confirm('Xóa thành viên '+m.n+' và toàn bộ số liệu?')){for(const key in S.l)if(key.startsWith(m.id+'|'))delete S.l[key];S.m=S.m.filter(x=>x.id!==m.id);cur=S.m[0].id;save();render()}}});
 document.addEventListener('change',e=>{const t=e.target,m=S.m.find(x=>x.id===cur);
@@ -129,6 +172,7 @@ document.addEventListener('change',e=>{const t=e.target,m=S.m.find(x=>x.id===cur
  save();render()});
 $('#af').onsubmit=e=>{e.preventDefault();const f=e.target,m=S.m.find(x=>x.id===cur);
  m.k.push({id:'k'+Date.now(),n:f.n.value.trim(),p:f.p.value===''?'':+f.p.value,a:f.a.value,d:f.d.value});f.reset();save();render()};
+$('#tf').onsubmit=e=>{e.preventDefault();const f=e.target;T().push({id:'t'+Date.now(),m:cur,d:f.d.value||$('#dt').value,t:f.t.value.trim(),k:f.k.value,q:f.k.value?(+f.q.value||0):0});f.t.value='';save();render()};
 $('#sy').onclick=()=>{const u=prompt('Dán link Google Apps Script (kết thúc bằng /exec). Để trống để tắt đồng bộ.',url);
  if(u!==null){url=u.trim();localStorage.kpiurl=url;status(url?'Đang đồng bộ...':'Đồng bộ đang tắt');if(url){pull();push()}}};
 $('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='voido-kpi-'+iso(new Date())+'.json';a.click()};

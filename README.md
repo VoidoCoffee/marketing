@@ -29,6 +29,8 @@ Web tự cập nhật mỗi 30 giây. Bất kỳ ai có URL đều đọc và gh
 - Cột Kế hoạch gốc là kế hoạch mỗi tuần. Kế hoạch ngày, tuần, tháng tính theo số ngày làm việc (thứ Hai đến thứ Bảy).
 - Thêm đầu mục ở form phía dưới bảng. Chọn Cộng dồn cho số lượng (bài đăng, mess, lead) và Trung bình cho tỷ lệ, chi phí trên đơn vị. Tỷ lệ nhập số phần trăm, ví dụ 90.
 - Đầu mục có chiều Thấp hơn là tốt (CPMess, CPL, số vòng sửa) tính % bằng kế hoạch chia hoàn thành.
+- Tab **Tổng quan** hiện % trung bình của từng người và cả team, số hạng mục hoàn thành và chi tiết từng đầu mục theo kỳ đang xem.
+- Mục **Hạng mục đã hoàn thành** ở mỗi thành viên: nhập tên hạng mục, ngày, số lượng. Gắn vào đầu mục cộng dồn thì số lượng tự cộng vào cột Hoàn thành.
 - Xuất JSON để sao lưu, Nhập JSON để khôi phục.
 
 Các kế hoạch có sẵn của Hạnh và Anh là đề xuất khởi điểm, cần Marketing Manager xác nhận. Các kế hoạch còn trống cần nhập số thực.
